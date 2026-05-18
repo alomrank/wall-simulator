@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gym Wall Simulator v2 — Gocce Cromate + Matt Stones</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    background: #1a1a1a;
+    color: #e8e8e8;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow: hidden;
+  }
+  #app {
+    display: grid;
+    grid-template-columns: 300px 1fr;
+    height: 100vh;
+  }
+  #sidebar {
+    background: #232323;
+    border-right: 1px solid #333;
+    overflow-y: auto;
+    padding: 14px;
+  }
+  #sidebar h1 { font-size: 14px; font-weight: 600; margin-bottom: 4px; color: #fff; }
+  #sidebar .sub { font-size: 11px; color: #888; margin-bottom: 14px; }
+  .section { margin-bottom: 16px; }
+  .section-title {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #888;
+    margin-bottom: 7px;
+  }
+
+  /* Tabs for product line */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+  }
+  .tab {
+    flex: 1;
+    padding: 6px 4px;
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    color: #ccc;
+    font-size: 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+  }
+  .tab.active {
+    background: #4a8eff;
+    border-color: #4a8eff;
+    color: #fff;
+  }
+
+  /* Color swatches for the active line */
+  .swatches {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .swatch {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid #3a3a3a;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    position: relative;
+  }
+  .swatch.active {
+    border-color: #4a8eff;
+    box-shadow: 0 0 0 2px rgba(74,142,255,0.3);
+  }
+  .swatch[title]:hover::after {
+    content: attr(title);
+    position: absolute;
+    bottom: -22px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #000;
+    color: #fff;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 9px;
+    white-space: nowrap;
+    z-index: 100;
+  }
+
+  .palette {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pebble-source {
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 4px;
+    padding: 6px;
+    cursor: grab;
+    text-align: center;
+    transition: border-color 0.15s;
+  }
+  .pebble-source:hover { border-color: #4a8eff; }
+  .pebble-source:active { cursor: grabbing; }
+  .pebble-source.unavailable {
+    opacity: 0.4;
+    cursor: not-allowed;
+    border-style: dashed;
+  }
+  .pebble-source.unavailable:hover { border-color: #3a3a3a; }
+  .pebble-source svg {
+    width: 100%;
+    height: 46px;
+    display: block;
+  }
+  .pebble-label {
+    font-size: 9px;
+    color: #aaa;
+    margin-top: 3px;
+  }
+  .controls { display: flex; flex-direction: column; gap: 5px; }
+  .btn {
+    padding: 7px 9px;
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    color: #ddd;
+    font-size: 11px;
+    border-radius: 4px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .btn:hover { background: #333; }
+  .btn.danger:hover { background: #5a2222; border-color: #882222; }
+  .btn.primary {
+    background: #4a8eff;
+    border-color: #4a8eff;
+    color: #fff;
+  }
+  .btn.primary:hover { background: #5a9eff; }
+
+  #stage {
+    position: relative;
+    overflow: hidden;
+    background: #1a1a1a;
+    cursor: default;
+  }
+  #stage-inner {
+    position: absolute;
+    transform-origin: 0 0;
+  }
+  .room {
+    position: absolute;
+    background: #d8d3c8;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(0,0,0,0.02) 0, transparent 2px),
+      radial-gradient(circle at 70% 60%, rgba(0,0,0,0.02) 0, transparent 2px),
+      radial-gradient(circle at 40% 80%, rgba(0,0,0,0.02) 0, transparent 2px);
+  }
+  .wall-wood {
+    position: absolute;
+    background: #c9a878;
+    background-image:
+      linear-gradient(90deg,
+        rgba(0,0,0,0) 0%, rgba(0,0,0,0.04) 49%, rgba(0,0,0,0.08) 50%, rgba(0,0,0,0.04) 51%, rgba(0,0,0,0) 100%
+      ),
+      linear-gradient(90deg,
+        #b89465 0%, #c9a878 8%, #be9d6c 16%, #cdab7d 24%, #b89464 32%,
+        #c9a878 40%, #be9d6c 48%, #cdab7d 56%, #b89464 64%, #c9a878 72%,
+        #be9d6c 80%, #cdab7d 88%, #b89464 96%, #c9a878 100%
+      );
+    overflow: visible;
+  }
+  .person { position: absolute; pointer-events: none; }
+  .person svg { width: 100%; height: 100%; }
+  .ruler { position: absolute; color: #666; font-size: 10px; pointer-events: none; }
+  .ruler-h { height: 16px; border-top: 1px solid #555; }
+  .ruler-h .tick { position: absolute; top: 0; width: 1px; height: 4px; background: #555; }
+  .ruler-h .tick.major { height: 7px; background: #888; }
+  .ruler-h .label { position: absolute; top: 5px; transform: translateX(-50%); color: #888; font-size: 9px; }
+  .ruler-v { width: 26px; border-right: 1px solid #555; }
+  .ruler-v .tick { position: absolute; right: 0; height: 1px; width: 4px; background: #555; }
+  .ruler-v .tick.major { width: 7px; background: #888; }
+  .ruler-v .label { position: absolute; right: 8px; transform: translateY(-50%); color: #888; font-size: 9px; }
+
+  .pebble {
+    position: absolute;
+    cursor: move;
+    transform-origin: center center;
+    user-select: none;
+  }
+  .pebble.selected { outline: 2px dashed #4a8eff; outline-offset: 4px; }
+  .pebble svg { width: 100%; height: 100%; display: block; pointer-events: none; }
+
+  #selection-panel {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    background: rgba(35,35,35,0.96);
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 12px;
+    width: 250px;
+    backdrop-filter: blur(8px);
+    display: none;
+    z-index: 10;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+  }
+  #selection-panel.visible { display: block; }
+  #selection-panel h3 { font-size: 12px; margin-bottom: 10px; color: #fff; }
+  #selection-panel .sp-section {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #3a3a3a;
+  }
+  #selection-panel .sp-section:last-of-type { border-bottom: none; }
+  #selection-panel .sp-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #888;
+    margin-bottom: 6px;
+  }
+  .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .row label { font-size: 11px; color: #aaa; }
+  .row input[type="range"] { width: 130px; }
+  .row .val { font-size: 10px; color: #888; min-width: 40px; text-align: right; }
+  .panel-btns { display: flex; gap: 6px; margin-top: 8px; }
+  .panel-btns .btn { flex: 1; padding: 6px; font-size: 11px; text-align: center; }
+  .mini-tabs {
+    display: flex;
+    gap: 3px;
+    margin-bottom: 6px;
+  }
+  .mini-tabs .tab {
+    padding: 4px 3px;
+    font-size: 9px;
+  }
+  .mini-swatches {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .mini-swatches .swatch {
+    width: 22px;
+    height: 22px;
+    border-width: 2px;
+  }
+  .shape-picker {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 3px;
+  }
+  .shape-mini {
+    aspect-ratio: 1;
+    background: #2a2a2a;
+    border: 1px solid #3a3a3a;
+    border-radius: 3px;
+    cursor: pointer;
+    padding: 2px;
+  }
+  .shape-mini.active { border-color: #4a8eff; }
+  .shape-mini.unavailable { opacity: 0.35; cursor: not-allowed; border-style: dashed; }
+  .shape-mini svg { width: 100%; height: 100%; display: block; }
+
+  #topbar {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    background: rgba(35,35,35,0.95);
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 10px 14px;
+    backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 10;
+  }
+  #topbar .stat { font-size: 11px; color: #aaa; }
+  #topbar .stat strong { color: #fff; }
+
+  #hint {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(35,35,35,0.9);
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: #aaa;
+    backdrop-filter: blur(8px);
+  }
+  .palette-info {
+    font-size: 10px;
+    color: #888;
+    margin-bottom: 8px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <h1>Gym Wall Simulator</h1>
+    <div class="sub">8.3 m × 3.0 m wooden panel · Fuoriluogo Milano</div>
+
+    <div class="section">
+      <div class="section-title">Product line</div>
+      <div class="tabs" id="line-tabs">
+        <button class="tab active" data-line="chrome">Chrome</button>
+        <button class="tab" data-line="satinMet">Satin Metallic</button>
+        <button class="tab" data-line="matt">Matt Stones</button>
+      </div>
+      <div class="palette-info" id="line-info"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Color (for new pebbles)</div>
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Drag to wall</div>
+      <div class="palette" id="palette"></div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Layout presets</div>
+      <div class="controls">
+        <button class="btn" id="preset-vertical">Vertical cascade</button>
+        <button class="btn" id="preset-cluster">Organic cluster</button>
+        <button class="btn" id="preset-river">Horizontal river</button>
+        <button class="btn" id="preset-mixed">Mixed-finish cascade</button>
+        <button class="btn" id="preset-diagonal">★ Diagonal river (matt white)</button>
+        <button class="btn" id="randomize-finishes">🎲 Randomize finishes</button>
+        <button class="btn danger" id="clear-all">Clear wall</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">View</div>
+      <div class="controls">
+        <button class="btn" id="zoom-fit">Fit wall to screen</button>
+        <button class="btn" id="zoom-in">Zoom in (+)</button>
+        <button class="btn" id="zoom-out">Zoom out (−)</button>
+        <button class="btn" id="toggle-person">Toggle scale figure</button>
+        <button class="btn" id="toggle-rulers">Toggle rulers</button>
+        <button class="btn primary" id="export-spec">📋 Export spec sheet</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Reference</div>
+      <div style="font-size: 10px; color: #888; line-height: 1.5;">
+        Mod 1 · 27×39 cm<br>
+        Mod 2 · 29×42 cm<br>
+        Mod 3 · 24×35 cm<br>
+        Mod 4 · 28×40 cm<br>
+        Mod 5 · 42×58 cm<br>
+        Mod 6 · 42×58 cm<br>
+        <span style="opacity:0.5">Mod 7 · 41×57 cm ⊘ N/A</span><br>
+        Mod 8 · 21×56 cm<br>
+        Figure · 1.75 m
+      </div>
+    </div>
+  </aside>
+
+  <main id="stage">
+    <div id="topbar">
+      <div class="stat">Pieces: <strong id="count">0</strong></div>
+      <div class="stat">Zoom: <strong id="zoom-level">100%</strong></div>
+    </div>
+
+    <div id="selection-panel">
+      <h3 id="sel-title">Pebble</h3>
+
+      <div class="sp-section">
+        <div class="sp-label">Finish</div>
+        <div class="mini-tabs" id="sel-line-tabs">
+          <button class="tab" data-line="chrome">Chrome</button>
+          <button class="tab" data-line="satinMet">Satin Met.</button>
+          <button class="tab" data-line="matt">Matt</button>
+        </div>
+        <div class="sp-label">Color</div>
+        <div class="mini-swatches" id="sel-swatches"></div>
+      </div>
+
+      <div class="sp-section">
+        <div class="sp-label">Shape (Model)</div>
+        <div class="shape-picker" id="sel-shapes"></div>
+      </div>
+
+      <div class="sp-section">
+        <div class="row">
+          <label>Rotation</label>
+          <input type="range" id="sel-rotate" min="-180" max="180" value="0">
+          <span class="val" id="sel-rotate-val">0°</span>
+        </div>
+        <div class="row">
+          <label>Scale</label>
+          <input type="range" id="sel-scale" min="50" max="200" value="100">
+          <span class="val" id="sel-scale-val">100%</span>
+        </div>
+        <div class="row">
+          <label>Z-order</label>
+          <input type="range" id="sel-z" min="1" max="50" value="10">
+          <span class="val" id="sel-z-val">10</span>
+        </div>
+      </div>
+
+      <div class="panel-btns">
+        <button class="btn" id="sel-duplicate">Duplicate</button>
+        <button class="btn danger" id="sel-delete">Delete</button>
+      </div>
+    </div>
+
+    <div id="hint">Drag pebbles → Click any to change finish/color/shape · Scroll = zoom · Space + drag = pan</div>
+
+    <div id="stage-inner"></div>
+  </main>
+</div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const CM_TO_PX = 2;
+const WALL_W_CM = 830;
+const WALL_H_CM = 300;
+const FLOOR_CM = 60;
+const CEILING_CM = 60;
+const SIDE_PADDING_CM = 80;
+
+const MODELS = {
+  m1: { w: 27, h: 39, label: "Mod 1" },
+  m2: { w: 29, h: 42, label: "Mod 2" },
+  m3: { w: 24, h: 35, label: "Mod 3" },
+  m4: { w: 28, h: 40, label: "Mod 4" },
+  m5: { w: 42, h: 58, label: "Mod 5" },
+  m6: { w: 42, h: 58, label: "Mod 6" },
+  m7: { w: 41, h: 57, label: "Mod 7", unavailable: true },
+  m8: { w: 21, h: 56, label: "Mod 8" },
+};
+
+const SHAPES = {
+  m1: "M50,5 C70,5 92,18 95,40 C98,62 88,85 65,92 C45,98 20,90 8,72 C-2,55 5,28 25,15 C32,9 41,5 50,5 Z",
+  m2: "M50,8 C75,5 95,25 95,50 C95,75 75,95 48,92 C25,90 5,72 8,45 C10,22 28,10 50,8 Z",
+  m3: "M50,10 C72,8 90,28 92,52 C94,78 70,92 48,90 C22,88 8,68 10,45 C12,22 30,12 50,10 Z",
+  m4: "M48,5 C72,8 92,28 90,55 C88,82 65,95 42,90 C18,85 5,62 12,38 C18,18 32,5 48,5 Z",
+  m5: "M50,5 C78,8 95,32 92,60 C88,88 60,98 38,92 C12,85 5,55 10,32 C15,15 30,5 50,5 Z",
+  m6: "M50,8 C75,5 95,25 95,55 C95,82 70,95 45,92 C18,88 5,62 8,38 C12,18 28,8 50,8 Z",
+  m7: "M50,6 C73,5 92,22 94,50 C96,78 73,93 48,91 C22,89 6,72 8,46 C11,22 29,7 50,6 Z",
+  m8: "M50,5 C68,8 80,28 78,55 C76,80 65,95 50,95 C35,95 22,78 22,55 C22,30 32,5 50,5 Z",
+};
+
+// ============================================================
+// PRODUCT LINES + COLORS
+// ============================================================
+// Each color defines the radial gradient stops. Chrome = mirror polished (very specular),
+// Satin Metallic = brushed/satin metallic, Matt = soft thermoformed satin matte.
+const LINES = {
+  chrome: {
+    label: "Chrome Drops",
+    description: "Mirror chrome plating — highly reflective.",
+    colors: {
+      silver:      { display: "#d8dde2", name: "Silver",      stops: ["#ffffff","#e8ecf0","#9aa3ad","#5a6470","#3a4350","#1a2028"] },
+      gold:        { display: "#d4af6e", name: "Gold",        stops: ["#fff8e0","#f4dca0","#c89c50","#8a6a30","#5a4520","#2e2310"] },
+      bronze:      { display: "#a87850", name: "Bronze",      stops: ["#fde8c8","#e0b888","#a87850","#704830","#3e2818","#1a1008"] },
+      copper:      { display: "#c97e4f", name: "Copper",      stops: ["#ffe5cf","#e8a070","#c97e4f","#8a4a28","#4a2818","#1f100a"] },
+      blackChrome: { display: "#3a3e44", name: "Black Chrome",stops: ["#bcc2cc","#7a808a","#454a52","#22252a","#0e1014","#020306"] },
+      blackBrown:  { display: "#3b2a20", name: "Black Brown", stops: ["#c4a890","#806050","#4a3528","#2a1c14","#14100a","#050302"] },
+    },
+    specularity: 1.0,
+  },
+  satinMet: {
+    label: "Satin Metallic",
+    description: "Brushed satin metallic — softer reflection.",
+    colors: {
+      silver:      { display: "#bfc4c8", name: "Silver",      stops: ["#f0f2f4","#d8dde2","#a8b0b8","#7a8088","#52585e","#32363a"] },
+      gold:        { display: "#c4a06a", name: "Gold",        stops: ["#f0e0b0","#dcc080","#b89058","#806840","#523c20","#2c1f10"] },
+      bronze:      { display: "#9a6c48", name: "Bronze",      stops: ["#dec0a0","#c08868","#9a6c48","#6c4828","#42281a","#1c1008"] },
+      copper:      { display: "#b87048", name: "Copper",      stops: ["#e8c0a0","#d09870","#b87048","#80482a","#4c281a","#1f100a"] },
+      gray:        { display: "#7a7e84", name: "Gray",        stops: ["#c0c4c8","#9a9ea4","#7a7e84","#525660","#32363c","#1a1c20"] },
+      black:       { display: "#222428", name: "Black",       stops: ["#90939a","#5a5d62","#36383d","#1c1e22","#0a0c10","#000000"] },
+      blackBrown:  { display: "#332218", name: "Black Brown", stops: ["#a08470","#705548","#42302a","#241814","#100a08","#000000"] },
+    },
+    specularity: 0.55,
+  },
+  matt: {
+    label: "Matt Stones",
+    description: "Thermoformed plastic, satin matte — soft, low reflection.",
+    colors: {
+      white:       { display: "#f0ece4", name: "White",         stops: ["#ffffff","#f5f3ee","#e0dcd2","#c8c2b5","#b0a896","#a09782"] },
+      black:       { display: "#1c1c1e", name: "Black",         stops: ["#3a3a3c","#2a2a2c","#1c1c1e","#121214","#0a0a0c","#040406"] },
+      ivory:       { display: "#e8dfc7", name: "Ivory",         stops: ["#faf3e0","#ede4cc","#d8c9a8","#b8a880","#988858","#706538"] },
+      taupe:       { display: "#9a8a76", name: "Taupe",         stops: ["#c8b8a0","#a89682","#8a7860","#604c38","#3c2c20","#1c140e"] },
+      sage:        { display: "#8a9684", name: "Sage Green",    stops: ["#c0c8b8","#a0a890","#7e8870","#5a624c","#363c2c","#181c14"] },
+      terracotta:  { display: "#b87a5e", name: "Terracotta",    stops: ["#e8b898","#cc8e70","#a86848","#704028","#3c2218","#1c100a"] },
+      navy:        { display: "#2a3a52", name: "Navy",          stops: ["#5878a0","#3a5078","#243854","#142238","#0a1220","#04080e"] },
+    },
+    specularity: 0.18,
+  },
+};
+
+const STATE = {
+  currentLine: "chrome",
+  currentColor: "silver",
+  pebbles: [],
+  selected: null,
+  nextId: 1,
+  zoom: 1,
+  panX: 0, panY: 0,
+  showPerson: true,
+  showRulers: true,
+};
+
+// ============================================================
+// PEBBLE SVG GENERATION
+// ============================================================
+function makePebbleSVG(model, line, color) {
+  const path = SHAPES[model];
+  const m = MODELS[model];
+  const heightFactor = m.h / m.w;
+  const vbH = 100 * heightFactor;
+  const lineDef = LINES[line];
+  const colorDef = lineDef.colors[color] || Object.values(lineDef.colors)[0];
+  const spec = lineDef.specularity;
+  const gradId = `g_${model}_${line}_${color}_${Math.random().toString(36).slice(2,7)}`;
+  const stops = colorDef.stops;
+
+  // For chrome: tight bright highlight, deep shadow → mirror look
+  // For satin metallic: softer transitions, mid-range highlight
+  // For matt: very soft, narrow tonal range, subtle highlight only
+
+  let mainGradient;
+  if (line === "chrome") {
+    mainGradient = `
+      <radialGradient id="${gradId}" cx="35%" cy="22%" r="85%">
+        <stop offset="0%" stop-color="${stops[0]}"/>
+        <stop offset="12%" stop-color="${stops[1]}"/>
+        <stop offset="32%" stop-color="${stops[2]}"/>
+        <stop offset="55%" stop-color="${stops[3]}"/>
+        <stop offset="78%" stop-color="${stops[4]}"/>
+        <stop offset="100%" stop-color="${stops[5]}"/>
+      </radialGradient>`;
+  } else if (line === "satinMet") {
+    mainGradient = `
+      <radialGradient id="${gradId}" cx="38%" cy="28%" r="78%">
+        <stop offset="0%" stop-color="${stops[0]}"/>
+        <stop offset="22%" stop-color="${stops[1]}"/>
+        <stop offset="48%" stop-color="${stops[2]}"/>
+        <stop offset="70%" stop-color="${stops[3]}"/>
+        <stop offset="88%" stop-color="${stops[4]}"/>
+        <stop offset="100%" stop-color="${stops[5]}"/>
+      </radialGradient>`;
+  } else { // matt
+    mainGradient = `
+      <radialGradient id="${gradId}" cx="40%" cy="32%" r="72%">
+        <stop offset="0%" stop-color="${stops[0]}"/>
+        <stop offset="35%" stop-color="${stops[1]}"/>
+        <stop offset="65%" stop-color="${stops[2]}"/>
+        <stop offset="88%" stop-color="${stops[3]}"/>
+        <stop offset="100%" stop-color="${stops[4]}"/>
+      </radialGradient>`;
+  }
+
+  // Highlight overlay — varies by specularity
+  const highlightOpacity = spec;
+  const highlightSize = line === "chrome" ? 22 : (line === "satinMet" ? 28 : 18);
+  const highlightCx = 30, highlightCy = 22;
+  const highlight = `
+    <radialGradient id="${gradId}_h" cx="${highlightCx}%" cy="${highlightCy}%" r="${highlightSize}%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="${highlightOpacity * 0.95}"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="${highlightOpacity * 0.2}"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>`;
+
+  return `
+    <svg viewBox="0 0 100 ${vbH}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+      <defs>
+        ${mainGradient}
+        ${highlight}
+        <filter id="${gradId}_sh" x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="1.5"/>
+          <feOffset dx="1" dy="3" result="off"/>
+          <feComponentTransfer><feFuncA type="linear" slope="0.45"/></feComponentTransfer>
+          <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g transform="scale(1, ${heightFactor})" filter="url(#${gradId}_sh)">
+        <path d="${path}" fill="url(#${gradId})"/>
+        <path d="${path}" fill="url(#${gradId}_h)"/>
+      </g>
+    </svg>
+  `;
+}
+
+// ============================================================
+// SIDEBAR: TABS, SWATCHES, PALETTE
+// ============================================================
+const lineTabs = document.getElementById("line-tabs");
+const swatchesEl = document.getElementById("swatches");
+const paletteEl = document.getElementById("palette");
+const lineInfoEl = document.getElementById("line-info");
+
+function renderSidebarLine() {
+  const line = STATE.currentLine;
+  const lineDef = LINES[line];
+  lineInfoEl.textContent = lineDef.description;
+
+  // ensure currentColor is valid for this line
+  if (!lineDef.colors[STATE.currentColor]) {
+    STATE.currentColor = Object.keys(lineDef.colors)[0];
+  }
+
+  // swatches
+  swatchesEl.innerHTML = "";
+  Object.entries(lineDef.colors).forEach(([key, c]) => {
+    const sw = document.createElement("div");
+    sw.className = "swatch" + (key === STATE.currentColor ? " active" : "");
+    sw.style.background = c.display;
+    sw.title = c.name;
+    sw.dataset.color = key;
+    sw.addEventListener("click", () => {
+      STATE.currentColor = key;
+      renderSidebarLine();
+    });
+    swatchesEl.appendChild(sw);
+  });
+
+  // palette
+  paletteEl.innerHTML = "";
+  Object.keys(MODELS).forEach(model => {
+    const m = MODELS[model];
+    const div = document.createElement("div");
+    div.className = "pebble-source" + (m.unavailable ? " unavailable" : "");
+    div.draggable = !m.unavailable;
+    div.dataset.model = model;
+    div.title = m.unavailable ? "NOT AVAILABLE — discontinued in 2026 catalog" : "";
+    const labelExtra = m.unavailable ? " ⊘ N/A" : "";
+    div.innerHTML = `
+      ${makePebbleSVG(model, line, STATE.currentColor)}
+      <div class="pebble-label">${m.label} · ${m.w}×${m.h}cm${labelExtra}</div>
+    `;
+    paletteEl.appendChild(div);
+  });
+}
+
+lineTabs.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => {
+    lineTabs.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    t.classList.add("active");
+    STATE.currentLine = t.dataset.line;
+    renderSidebarLine();
+  });
+});
+
+renderSidebarLine();
+
+// ============================================================
+// STAGE
+// ============================================================
+const stage = document.getElementById("stage");
+const stageInner = document.getElementById("stage-inner");
+
+const SCENE_W_CM = WALL_W_CM + SIDE_PADDING_CM * 2;
+const SCENE_H_CM = WALL_H_CM + FLOOR_CM + CEILING_CM;
+const SCENE_W_PX = SCENE_W_CM * CM_TO_PX;
+const SCENE_H_PX = SCENE_H_CM * CM_TO_PX;
+
+stageInner.style.width = SCENE_W_PX + "px";
+stageInner.style.height = SCENE_H_PX + "px";
+
+// Ceiling, sides, floor
+function makeRoom(left, top, width, height) {
+  const d = document.createElement("div");
+  d.className = "room";
+  d.style.left = (left * CM_TO_PX) + "px";
+  d.style.top = (top * CM_TO_PX) + "px";
+  d.style.width = (width * CM_TO_PX) + "px";
+  d.style.height = (height * CM_TO_PX) + "px";
+  stageInner.appendChild(d);
+  return d;
+}
+makeRoom(0, 0, SCENE_W_CM, CEILING_CM);
+makeRoom(0, CEILING_CM, SIDE_PADDING_CM, WALL_H_CM);
+makeRoom(SIDE_PADDING_CM + WALL_W_CM, CEILING_CM, SIDE_PADDING_CM, WALL_H_CM);
+makeRoom(0, CEILING_CM + WALL_H_CM, SCENE_W_CM, FLOOR_CM);
+
+// Wall
+const wall = document.createElement("div");
+wall.className = "wall-wood";
+wall.id = "wall";
+wall.style.left = (SIDE_PADDING_CM * CM_TO_PX) + "px";
+wall.style.top = (CEILING_CM * CM_TO_PX) + "px";
+wall.style.width = (WALL_W_CM * CM_TO_PX) + "px";
+wall.style.height = (WALL_H_CM * CM_TO_PX) + "px";
+stageInner.appendChild(wall);
+
+for (let i = 1; i < 14; i++) {
+  const x = (WALL_W_CM / 14) * i;
+  const line = document.createElement("div");
+  line.style.position = "absolute";
+  line.style.left = (x * CM_TO_PX) + "px";
+  line.style.top = "0";
+  line.style.width = "1px";
+  line.style.height = "100%";
+  line.style.background = "rgba(0,0,0,0.08)";
+  line.style.pointerEvents = "none";
+  wall.appendChild(line);
+}
+
+// Person
+const person = document.createElement("div");
+person.className = "person";
+person.id = "person";
+const PERSON_H_CM = 175, PERSON_W_CM = 50;
+person.style.width = (PERSON_W_CM * CM_TO_PX) + "px";
+person.style.height = (PERSON_H_CM * CM_TO_PX) + "px";
+person.style.left = ((SIDE_PADDING_CM + WALL_W_CM/2 - PERSON_W_CM/2) * CM_TO_PX) + "px";
+person.style.top = ((CEILING_CM + WALL_H_CM - PERSON_H_CM) * CM_TO_PX) + "px";
+person.innerHTML = `
+  <svg viewBox="0 0 50 175">
+    <ellipse cx="25" cy="14" rx="7" ry="9" fill="rgba(0,0,0,0.35)"/>
+    <path d="M18,23 Q15,30 16,45 L14,80 L17,120 L13,168 L19,172 L22,130 L25,95 L28,130 L31,172 L37,168 L33,120 L36,80 L34,45 Q35,30 32,23 Z" fill="rgba(0,0,0,0.35)"/>
+  </svg>`;
+stageInner.appendChild(person);
+
+// Rulers
+function buildRulers() {
+  const rh = document.createElement("div");
+  rh.className = "ruler ruler-h";
+  rh.id = "ruler-h";
+  rh.style.left = (SIDE_PADDING_CM * CM_TO_PX) + "px";
+  rh.style.top = ((CEILING_CM + WALL_H_CM + 4) * CM_TO_PX) + "px";
+  rh.style.width = (WALL_W_CM * CM_TO_PX) + "px";
+  for (let mt = 0; mt <= WALL_W_CM/100; mt++) {
+    const t = document.createElement("div"); t.className = "tick major";
+    t.style.left = (mt*100*CM_TO_PX)+"px"; rh.appendChild(t);
+    const l = document.createElement("div"); l.className = "label";
+    l.style.left = (mt*100*CM_TO_PX)+"px"; l.textContent = mt+"m"; rh.appendChild(l);
+    if (mt < WALL_W_CM/100) for (let q = 1; q < 4; q++) {
+      const tm = document.createElement("div"); tm.className = "tick";
+      tm.style.left = ((mt*100+q*25)*CM_TO_PX)+"px"; rh.appendChild(tm);
+    }
+  }
+  stageInner.appendChild(rh);
+
+  const rv = document.createElement("div");
+  rv.className = "ruler ruler-v";
+  rv.id = "ruler-v";
+  rv.style.left = ((SIDE_PADDING_CM - 30) * CM_TO_PX) + "px";
+  rv.style.top = (CEILING_CM * CM_TO_PX) + "px";
+  rv.style.height = (WALL_H_CM * CM_TO_PX) + "px";
+  for (let mt = 0; mt <= WALL_H_CM/100; mt++) {
+    const cmFromTop = WALL_H_CM - mt*100;
+    const t = document.createElement("div"); t.className = "tick major";
+    t.style.top = (cmFromTop*CM_TO_PX)+"px"; rv.appendChild(t);
+    const l = document.createElement("div"); l.className = "label";
+    l.style.top = (cmFromTop*CM_TO_PX)+"px"; l.textContent = mt+"m"; rv.appendChild(l);
+  }
+  stageInner.appendChild(rv);
+}
+buildRulers();
+
+// ============================================================
+// PEBBLES
+// ============================================================
+function addPebble(model, xCm, yCm, opts = {}) {
+  const id = "p" + (STATE.nextId++);
+  const peb = {
+    id, model,
+    line: opts.line || STATE.currentLine,
+    color: opts.color || STATE.currentColor,
+    xCm, yCm,
+    rotation: opts.rotation ?? 0,
+    scale: opts.scale ?? 1,
+    z: opts.z ?? 10,
+  };
+  // ensure color valid for line
+  if (!LINES[peb.line].colors[peb.color]) {
+    peb.color = Object.keys(LINES[peb.line].colors)[0];
+  }
+  STATE.pebbles.push(peb);
+  renderPebble(peb);
+  updateCount();
+  return peb;
+}
+
+function renderPebble(p) {
+  const m = MODELS[p.model];
+  let el = document.getElementById(p.id);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "pebble";
+    el.id = p.id;
+    el.dataset.id = p.id;
+    wall.appendChild(el);
+    attachPebbleHandlers(el);
+  }
+  const wPx = m.w * CM_TO_PX * p.scale;
+  const hPx = m.h * CM_TO_PX * p.scale;
+  el.style.width = wPx + "px";
+  el.style.height = hPx + "px";
+  el.style.left = (p.xCm * CM_TO_PX - wPx/2) + "px";
+  el.style.top = (p.yCm * CM_TO_PX - hPx/2) + "px";
+  el.style.transform = `rotate(${p.rotation}deg)`;
+  el.style.zIndex = p.z;
+  el.innerHTML = makePebbleSVG(p.model, p.line, p.color);
+  if (STATE.selected && STATE.selected.id === p.id) el.classList.add("selected");
+}
+
+function deletePebble(p) {
+  const idx = STATE.pebbles.indexOf(p);
+  if (idx >= 0) STATE.pebbles.splice(idx, 1);
+  const el = document.getElementById(p.id);
+  if (el) el.remove();
+  if (STATE.selected && STATE.selected.id === p.id) {
+    STATE.selected = null;
+    document.getElementById("selection-panel").classList.remove("visible");
+  }
+  updateCount();
+}
+
+// ============================================================
+// DRAG FROM PALETTE
+// ============================================================
+let dragSource = null;
+paletteEl.addEventListener("dragstart", e => {
+  const src = e.target.closest(".pebble-source");
+  if (!src) return;
+  if (src.classList.contains("unavailable")) {
+    e.preventDefault();
+    return;
+  }
+  dragSource = src.dataset.model;
+  e.dataTransfer.setData("text/plain", dragSource);
+  const ghost = src.cloneNode(true);
+  ghost.style.position = "absolute";
+  ghost.style.top = "-1000px";
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 30, 30);
+  setTimeout(() => ghost.remove(), 0);
+});
+stage.addEventListener("dragover", e => { e.preventDefault(); });
+stage.addEventListener("drop", e => {
+  e.preventDefault();
+  const model = e.dataTransfer.getData("text/plain") || dragSource;
+  if (!model || !MODELS[model] || MODELS[model].unavailable) return;
+  const rect = wall.getBoundingClientRect();
+  const xCm = (e.clientX - rect.left) / STATE.zoom / CM_TO_PX;
+  const yCm = (e.clientY - rect.top) / STATE.zoom / CM_TO_PX;
+  if (xCm < 0 || xCm > WALL_W_CM || yCm < 0 || yCm > WALL_H_CM) return;
+  const p = addPebble(model, xCm, yCm);
+  selectPebble(p);
+});
+
+// ============================================================
+// DRAG ON WALL + SELECT
+// ============================================================
+function attachPebbleHandlers(el) {
+  let dragging = false, startX = 0, startY = 0, origXCm = 0, origYCm = 0;
+  el.addEventListener("mousedown", e => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const p = STATE.pebbles.find(p => p.id === el.dataset.id);
+    if (!p) return;
+    selectPebble(p);
+    dragging = true;
+    startX = e.clientX; startY = e.clientY;
+    origXCm = p.xCm; origYCm = p.yCm;
+    const onMove = ev => {
+      if (!dragging) return;
+      const dxCm = (ev.clientX - startX) / STATE.zoom / CM_TO_PX;
+      const dyCm = (ev.clientY - startY) / STATE.zoom / CM_TO_PX;
+      p.xCm = Math.max(0, Math.min(WALL_W_CM, origXCm + dxCm));
+      p.yCm = Math.max(0, Math.min(WALL_H_CM, origYCm + dyCm));
+      renderPebble(p);
+    };
+    const onUp = () => {
+      dragging = false;
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  });
+}
+
+// ============================================================
+// SELECTION PANEL
+// ============================================================
+const selPanel = document.getElementById("selection-panel");
+const selLineTabs = document.getElementById("sel-line-tabs");
+const selSwatches = document.getElementById("sel-swatches");
+const selShapes = document.getElementById("sel-shapes");
+
+function selectPebble(p) {
+  if (STATE.selected) {
+    const prev = document.getElementById(STATE.selected.id);
+    if (prev) prev.classList.remove("selected");
+  }
+  STATE.selected = p;
+  const el = document.getElementById(p.id);
+  if (el) el.classList.add("selected");
+
+  selPanel.classList.add("visible");
+  document.getElementById("sel-title").textContent =
+    MODELS[p.model].label + " · " + MODELS[p.model].w + "×" + MODELS[p.model].h + "cm";
+
+  // Line tabs
+  selLineTabs.querySelectorAll(".tab").forEach(t => {
+    t.classList.toggle("active", t.dataset.line === p.line);
+  });
+  refreshSelSwatches();
+  refreshSelShapes();
+
+  document.getElementById("sel-rotate").value = p.rotation;
+  document.getElementById("sel-rotate-val").textContent = p.rotation + "°";
+  document.getElementById("sel-scale").value = Math.round(p.scale * 100);
+  document.getElementById("sel-scale-val").textContent = Math.round(p.scale * 100) + "%";
+  document.getElementById("sel-z").value = p.z;
+  document.getElementById("sel-z-val").textContent = p.z;
+}
+
+function refreshSelSwatches() {
+  if (!STATE.selected) return;
+  const p = STATE.selected;
+  const lineDef = LINES[p.line];
+  selSwatches.innerHTML = "";
+  Object.entries(lineDef.colors).forEach(([key, c]) => {
+    const sw = document.createElement("div");
+    sw.className = "swatch" + (key === p.color ? " active" : "");
+    sw.style.background = c.display;
+    sw.title = c.name;
+    sw.addEventListener("click", () => {
+      p.color = key;
+      renderPebble(p);
+      refreshSelSwatches();
+    });
+    selSwatches.appendChild(sw);
+  });
+}
+
+function refreshSelShapes() {
+  if (!STATE.selected) return;
+  const p = STATE.selected;
+  selShapes.innerHTML = "";
+  Object.keys(MODELS).forEach(modelKey => {
+    const m = MODELS[modelKey];
+    const div = document.createElement("div");
+    div.className = "shape-mini" + (modelKey === p.model ? " active" : "") + (m.unavailable ? " unavailable" : "");
+    div.title = m.label + " · " + m.w + "×" + m.h + "cm" + (m.unavailable ? " — NOT AVAILABLE" : "");
+    div.innerHTML = makePebbleSVG(modelKey, p.line, p.color);
+    if (!m.unavailable) {
+      div.addEventListener("click", () => {
+        p.model = modelKey;
+        renderPebble(p);
+        refreshSelShapes();
+        document.getElementById("sel-title").textContent =
+          MODELS[p.model].label + " · " + MODELS[p.model].w + "×" + MODELS[p.model].h + "cm";
+      });
+    }
+    selShapes.appendChild(div);
+  });
+}
+
+selLineTabs.querySelectorAll(".tab").forEach(t => {
+  t.addEventListener("click", () => {
+    if (!STATE.selected) return;
+    selLineTabs.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    t.classList.add("active");
+    STATE.selected.line = t.dataset.line;
+    if (!LINES[STATE.selected.line].colors[STATE.selected.color]) {
+      STATE.selected.color = Object.keys(LINES[STATE.selected.line].colors)[0];
+    }
+    renderPebble(STATE.selected);
+    refreshSelSwatches();
+    refreshSelShapes();
+  });
+});
+
+stage.addEventListener("mousedown", e => {
+  if (e.target.closest(".pebble")) return;
+  if (e.target.closest("#selection-panel")) return;
+  if (e.target.closest("#topbar")) return;
+  if (STATE.selected) {
+    const prev = document.getElementById(STATE.selected.id);
+    if (prev) prev.classList.remove("selected");
+    STATE.selected = null;
+    selPanel.classList.remove("visible");
+  }
+});
+
+document.getElementById("sel-rotate").addEventListener("input", e => {
+  if (!STATE.selected) return;
+  STATE.selected.rotation = +e.target.value;
+  document.getElementById("sel-rotate-val").textContent = STATE.selected.rotation + "°";
+  renderPebble(STATE.selected);
+});
+document.getElementById("sel-scale").addEventListener("input", e => {
+  if (!STATE.selected) return;
+  STATE.selected.scale = +e.target.value / 100;
+  document.getElementById("sel-scale-val").textContent = Math.round(STATE.selected.scale * 100) + "%";
+  renderPebble(STATE.selected);
+});
+document.getElementById("sel-z").addEventListener("input", e => {
+  if (!STATE.selected) return;
+  STATE.selected.z = +e.target.value;
+  document.getElementById("sel-z-val").textContent = STATE.selected.z;
+  renderPebble(STATE.selected);
+});
+document.getElementById("sel-duplicate").addEventListener("click", () => {
+  if (!STATE.selected) return;
+  const s = STATE.selected;
+  const p = addPebble(s.model, s.xCm + 30, s.yCm + 20, {
+    line: s.line, color: s.color,
+    rotation: s.rotation, scale: s.scale, z: s.z,
+  });
+  selectPebble(p);
+});
+document.getElementById("sel-delete").addEventListener("click", () => {
+  if (STATE.selected) deletePebble(STATE.selected);
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Delete" || e.key === "Backspace") && STATE.selected
+      && document.activeElement.tagName !== "INPUT") {
+    deletePebble(STATE.selected);
+  }
+});
+
+// ============================================================
+// PRESETS
+// ============================================================
+function clearAll() {
+  STATE.pebbles.slice().forEach(deletePebble);
+}
+document.getElementById("clear-all").addEventListener("click", clearAll);
+
+document.getElementById("preset-vertical").addEventListener("click", () => {
+  clearAll();
+  const cx = WALL_W_CM / 2;
+  const data = [
+    ["m5", 0, 30, -8, 1.0, "chrome", "silver"],
+    ["m2", -38, 50, 12, 1.0, "chrome", "silver"],
+    ["m1", 28, 75, -5, 1.0, "chrome", "silver"],
+    ["m6", 5, 110, 5, 1.0, "chrome", "silver"],
+    ["m3", -45, 130, 18, 0.95, "chrome", "silver"],
+    ["m4", 40, 145, -12, 1.0, "chrome", "silver"],
+    ["m8", -15, 180, 0, 1.0, "chrome", "silver"],
+    ["m1", 35, 195, 22, 0.9, "chrome", "silver"],
+    ["m5", -8, 225, -3, 1.0, "chrome", "silver"],
+    ["m3", 38, 245, 8, 1.0, "chrome", "silver"],
+    ["m2", -38, 260, -15, 0.95, "chrome", "silver"],
+    ["m4", 8, 280, 5, 0.9, "chrome", "silver"],
+  ];
+  data.forEach(([m, dx, y, r, s, line, color]) =>
+    addPebble(m, cx + dx, y, { rotation: r, scale: s, line, color, z: 10 + Math.floor(Math.random()*10) }));
+});
+
+document.getElementById("preset-cluster").addEventListener("click", () => {
+  clearAll();
+  const cx = WALL_W_CM / 2, cy = WALL_H_CM / 2;
+  const items = [
+    ["m6", 0, 0, 3, 1.0, 18, "chrome", "silver"],
+    ["m5", -55, -30, -8, 0.95, 16, "chrome", "silver"],
+    ["m5", 60, 20, 10, 1.0, 17, "chrome", "silver"],
+    ["m2", -90, 10, -2, 1.0, 14, "chrome", "silver"],
+    ["m1", 90, -40, 15, 0.9, 13, "chrome", "silver"],
+    ["m4", 40, -55, -5, 1.0, 15, "chrome", "silver"],
+    ["m3", -30, -70, 8, 0.95, 12, "chrome", "silver"],
+    ["m8", 10, 60, -3, 1.0, 14, "chrome", "silver"],
+    ["m1", -65, 60, 20, 1.0, 11, "chrome", "silver"],
+    ["m3", 75, 70, -15, 0.9, 12, "chrome", "silver"],
+    ["m2", 110, -5, 5, 0.9, 10, "chrome", "silver"],
+    ["m4", -110, -25, -10, 0.9, 11, "chrome", "silver"],
+    ["m1", 35, 90, 8, 0.85, 10, "chrome", "silver"],
+    ["m3", -45, 95, -18, 0.85, 10, "chrome", "silver"],
+    ["m8", -110, 55, 0, 0.9, 9, "chrome", "silver"],
+  ];
+  items.forEach(([m, dx, dy, r, s, z, line, color]) =>
+    addPebble(m, cx + dx, cy + dy, { rotation: r, scale: s, z, line, color }));
+});
+
+document.getElementById("preset-river").addEventListener("click", () => {
+  clearAll();
+  const cy = 130;
+  const items = [
+    ["m3", 80,  cy + 30, -5,  0.9, 10],
+    ["m1", 130, cy - 10,  8,  0.95,11],
+    ["m5", 200, cy + 5,  -3,  1.0, 13],
+    ["m2", 270, cy + 35, 12,  1.0, 12],
+    ["m6", 340, cy - 15, -8,  1.0, 14],
+    ["m4", 410, cy + 10,  5,  1.0, 12],
+    ["m1", 470, cy + 40, -2,  0.95,11],
+    ["m5", 540, cy - 20,  10, 1.0, 13],
+    ["m3", 610, cy + 15, -7,  0.95,11],
+    ["m8", 670, cy - 5,   3,  1.0, 12],
+    ["m2", 735, cy + 30, -12, 0.95,10],
+  ];
+  items.forEach(([m, x, y, r, s, z]) =>
+    addPebble(m, x, y, { rotation: r, scale: s, z, line: "chrome", color: "silver" }));
+});
+
+// Mixed-finish cascade — chrome silver mixed with matt white (the Fuoriluogo reference look)
+document.getElementById("preset-mixed").addEventListener("click", () => {
+  clearAll();
+  const cx = WALL_W_CM / 2;
+  const data = [
+    // mostly chrome silver, with strategically placed matt white pieces for "rest"
+    ["m5", 0, 30, -8, 1.0, "chrome", "silver"],
+    ["m2", -38, 50, 12, 1.0, "chrome", "silver"],
+    ["m4", 28, 70, -5, 1.0, "matt", "white"],     // matt accent
+    ["m1", 50, 95, 18, 0.95, "chrome", "silver"],
+    ["m6", 5, 115, 5, 1.0, "chrome", "silver"],
+    ["m3", -45, 130, -10, 0.95, "matt", "white"], // matt accent
+    ["m4", 40, 150, -12, 1.0, "chrome", "silver"],
+    ["m8", -15, 175, 3, 1.0, "chrome", "silver"],
+    ["m1", 35, 195, 22, 0.9, "chrome", "silver"],
+    ["m2", -50, 210, -8, 0.95, "matt", "white"],  // matt accent
+    ["m5", -5, 230, -3, 1.0, "chrome", "silver"],
+    ["m3", 45, 250, 8, 1.0, "chrome", "silver"],
+    ["m4", -40, 265, -15, 0.95, "matt", "white"], // matt accent
+    ["m1", 8, 280, 5, 0.9, "chrome", "silver"],
+  ];
+  data.forEach(([m, dx, y, r, s, line, color]) =>
+    addPebble(m, cx + dx, y, { rotation: r, scale: s, line, color, z: 10 + Math.floor(Math.random()*10) }));
+});
+
+// Diagonal matt-white river — APPROVED COMPOSITION (v2)
+// Matches user's final approved layout. All 38 pieces at 1:1 manufactured scale.
+// Main cluster spans 1.6m–6.5m horizontally, rising diagonally from ~0.4m to ~2.5m above floor.
+// Includes 3 outlier pieces: 1 far-left (~0.75m, 2m height), 2 far-right (~7.7m, lower heights).
+//
+// Coordinates (xCm, yCm) measured from upper-left corner of wooden wall (8.3m × 3m).
+// All in cm. Rotation in degrees clockwise. Z = stacking order (higher = front).
+document.getElementById("preset-diagonal").addEventListener("click", () => {
+  clearAll();
+
+  // [model, xCm, yCm (from top), rotation°, z]
+  const placements = [
+    // ───── FAR-LEFT OUTLIER ─────
+    ["m1", 75, 95, 10, 12],
+
+    // ───── MAIN CLUSTER — LEFT EDGE (x ~165-220) ─────
+    ["m1", 175, 215, -10, 11],     // lower edge
+    ["m3", 180, 195, 35, 10],      // small
+    ["m1", 200, 175, -15, 12],     // medium
+    ["m8", 195, 225, 78, 10],      // narrow, near-horizontal
+    ["m2", 215, 150, 5, 13],
+
+    // ───── LEFT MID-CLUSTER (x ~225-290) ─────
+    ["m1", 235, 130, -25, 13],
+    ["m4", 245, 180, 15, 12],
+    ["m3", 230, 240, 65, 10],      // very low, near floor
+    ["m1", 265, 205, -8, 12],
+    ["m8", 250, 250, 82, 9],       // narrow flat at bottom
+    ["m4", 275, 155, -20, 13],
+
+    // ───── CENTER-LEFT CLUSTER (x ~295-360) — VISUAL HEART ─────
+    ["m5", 320, 165, -15, 17],     // primary anchor (42×58)
+    ["m1", 295, 195, 20, 13],
+    ["m3", 305, 235, -30, 11],
+    ["m6", 355, 145, 12, 16],      // secondary anchor (42×58)
+    ["m2", 340, 110, -10, 14],     // upper
+    ["m1", 295, 130, 30, 12],
+    ["m4", 325, 220, 50, 12],
+
+    // ───── CENTER cluster around person (x ~380-440) ─────
+    ["m2", 390, 105, 8, 15],       // top of arc
+    ["m1", 385, 145, -5, 14],
+    ["m4", 380, 195, 25, 13],
+    ["m1", 410, 215, -10, 12],     // near person's torso area
+    ["m8", 425, 245, 75, 11],      // narrow, near floor
+
+    // ───── CENTER-RIGHT CLUSTER (x ~445-540) ─────
+    ["m8", 460, 95, 70, 12],       // narrow up high — distinctive horizontal piece
+    ["m5", 490, 135, 5, 16],       // anchor
+    ["m1", 475, 175, -8, 13],
+    ["m2", 510, 175, 15, 13],
+    ["m8", 530, 215, 65, 11],      // narrow lower
+    ["m1", 505, 230, -20, 11],
+    ["m4", 545, 165, -10, 12],
+
+    // ───── RIGHT CLUSTER (x ~555-660) ─────
+    ["m6", 580, 100, -8, 16],      // anchor up top
+    ["m1", 605, 140, 12, 13],
+    ["m8", 595, 175, 72, 12],      // narrow horizontal
+    ["m1", 635, 110, -5, 13],
+    ["m3", 625, 170, 30, 11],
+    ["m8", 655, 145, 78, 11],      // narrow horizontal, end of cluster
+
+    // ───── FAR-RIGHT OUTLIERS ─────
+    ["m1", 770, 200, -8, 10],      // upper outlier
+    ["m1", 775, 255, 12, 10],      // lower outlier (near floor)
+  ];
+
+  placements.forEach(([model, x, y, rotation, z]) => {
+    addPebble(model, x, y, {
+      line: "matt",
+      color: "white",
+      rotation,
+      scale: 1.0,
+      z,
+    });
+  });
+});
+
+document.getElementById("randomize-finishes").addEventListener("click", () => {
+  STATE.pebbles.forEach(p => {
+    const lines = Object.keys(LINES);
+    p.line = lines[Math.floor(Math.random() * lines.length)];
+    const colors = Object.keys(LINES[p.line].colors);
+    p.color = colors[Math.floor(Math.random() * colors.length)];
+    renderPebble(p);
+  });
+  if (STATE.selected) selectPebble(STATE.selected);
+});
+
+// ============================================================
+// EXPORT SPEC SHEET
+// ============================================================
+document.getElementById("export-spec").addEventListener("click", () => {
+  if (STATE.pebbles.length === 0) {
+    alert("Add some pebbles first.");
+    return;
+  }
+  // Aggregate by line + color + model
+  const groups = {};
+  STATE.pebbles.forEach(p => {
+    const key = `${p.line}|${p.color}|${p.model}`;
+    if (!groups[key]) groups[key] = { ...p, count: 0 };
+    groups[key].count++;
+  });
+
+  let html = `
+    <html><head><title>Wall Spec — Gocce + Matt Stones</title>
+    <style>
+      body { font-family: -apple-system, sans-serif; padding: 24px; color: #222; }
+      h1 { font-size: 18px; margin-bottom: 4px; }
+      .sub { color: #666; font-size: 12px; margin-bottom: 20px; }
+      table { border-collapse: collapse; width: 100%; margin-bottom: 24px; }
+      th, td { border: 1px solid #ddd; padding: 8px; text-align: left; font-size: 12px; }
+      th { background: #f4f4f4; font-weight: 600; }
+      .pos-table th, .pos-table td { font-size: 11px; padding: 6px 8px; }
+      h2 { font-size: 14px; margin: 16px 0 8px; }
+    </style></head><body>
+    <h1>Gym Wall Specification</h1>
+    <div class="sub">Wall: 8.3 m × 3.0 m wooden panel · Total pieces: ${STATE.pebbles.length} · Generated ${new Date().toLocaleString()}</div>
+
+    <h2>Bill of materials (grouped)</h2>
+    <table>
+      <thead><tr><th>Qty</th><th>Product line</th><th>Model</th><th>Size</th><th>Color/finish</th></tr></thead>
+      <tbody>`;
+  Object.values(groups).sort((a,b)=>b.count-a.count).forEach(g => {
+    const m = MODELS[g.model];
+    const lineName = LINES[g.line].label;
+    const colorName = LINES[g.line].colors[g.color].name;
+    html += `<tr><td><strong>${g.count}</strong></td><td>${lineName}</td><td>${m.label}</td><td>${m.w}×${m.h} cm</td><td>${colorName}</td></tr>`;
+  });
+  html += `</tbody></table>
+
+    <h2>Position list (per piece)</h2>
+    <p style="font-size:11px;color:#666;">Coordinates measured from upper-left corner of wooden panel. (0,0) = top-left. X = horizontal cm, Y = vertical cm down.</p>
+    <table class="pos-table">
+      <thead><tr><th>#</th><th>Model</th><th>Line</th><th>Color</th><th>X (cm)</th><th>Y (cm)</th><th>Rotation</th><th>Scale</th></tr></thead>
+      <tbody>`;
+  STATE.pebbles.forEach((p, i) => {
+    const lineName = LINES[p.line].label;
+    const colorName = LINES[p.line].colors[p.color].name;
+    html += `<tr><td>${i+1}</td><td>${MODELS[p.model].label}</td><td>${lineName}</td><td>${colorName}</td><td>${p.xCm.toFixed(1)}</td><td>${p.yCm.toFixed(1)}</td><td>${p.rotation}°</td><td>${(p.scale*100).toFixed(0)}%</td></tr>`;
+  });
+  html += `</tbody></table></body></html>`;
+
+  const w = window.open("", "_blank");
+  w.document.write(html);
+  w.document.close();
+});
+
+// ============================================================
+// VIEW: zoom, pan, toggles
+// ============================================================
+function applyTransform() {
+  stageInner.style.transform = `translate(${STATE.panX}px, ${STATE.panY}px) scale(${STATE.zoom})`;
+  document.getElementById("zoom-level").textContent = Math.round(STATE.zoom * 100) + "%";
+}
+function zoomFit() {
+  const sw = stage.clientWidth, sh = stage.clientHeight;
+  const z = Math.min(sw / SCENE_W_PX, sh / SCENE_H_PX) * 0.95;
+  STATE.zoom = z;
+  STATE.panX = (sw - SCENE_W_PX * z) / 2;
+  STATE.panY = (sh - SCENE_H_PX * z) / 2;
+  applyTransform();
+}
+document.getElementById("zoom-fit").addEventListener("click", zoomFit);
+document.getElementById("zoom-in").addEventListener("click", () => { STATE.zoom *= 1.2; applyTransform(); });
+document.getElementById("zoom-out").addEventListener("click", () => { STATE.zoom /= 1.2; applyTransform(); });
+
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const factor = 1 + (-e.deltaY * 0.001);
+  const rect = stage.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const newZoom = Math.max(0.1, Math.min(5, STATE.zoom * factor));
+  STATE.panX = mx - (mx - STATE.panX) * (newZoom / STATE.zoom);
+  STATE.panY = my - (my - STATE.panY) * (newZoom / STATE.zoom);
+  STATE.zoom = newZoom;
+  applyTransform();
+}, { passive: false });
+
+let spaceDown = false, panning = false, panStart = { x:0, y:0, panX:0, panY:0 };
+document.addEventListener("keydown", e => {
+  if (e.code === "Space" && document.activeElement.tagName !== "INPUT") {
+    spaceDown = true; stage.style.cursor = "grab"; e.preventDefault();
+  }
+});
+document.addEventListener("keyup", e => {
+  if (e.code === "Space") { spaceDown = false; stage.style.cursor = "default"; }
+});
+stage.addEventListener("mousedown", e => {
+  if (!spaceDown) return;
+  panning = true; stage.style.cursor = "grabbing";
+  panStart = { x: e.clientX, y: e.clientY, panX: STATE.panX, panY: STATE.panY };
+});
+document.addEventListener("mousemove", e => {
+  if (!panning) return;
+  STATE.panX = panStart.panX + (e.clientX - panStart.x);
+  STATE.panY = panStart.panY + (e.clientY - panStart.y);
+  applyTransform();
+});
+document.addEventListener("mouseup", () => {
+  if (panning) { panning = false; stage.style.cursor = spaceDown ? "grab" : "default"; }
+});
+
+document.getElementById("toggle-person").addEventListener("click", () => {
+  STATE.showPerson = !STATE.showPerson;
+  document.getElementById("person").style.display = STATE.showPerson ? "block" : "none";
+});
+document.getElementById("toggle-rulers").addEventListener("click", () => {
+  STATE.showRulers = !STATE.showRulers;
+  document.getElementById("ruler-h").style.display = STATE.showRulers ? "block" : "none";
+  document.getElementById("ruler-v").style.display = STATE.showRulers ? "block" : "none";
+});
+
+function updateCount() {
+  document.getElementById("count").textContent = STATE.pebbles.length;
+}
+
+window.addEventListener("load", () => {
+  zoomFit();
+  document.getElementById("preset-diagonal").click();
+});
+window.addEventListener("resize", zoomFit);
+</script>
+</body>
+</html>
